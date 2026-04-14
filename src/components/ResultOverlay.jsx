@@ -31,4 +31,9 @@ export function ResultOverlay({ summary, onNext }) {
         </div>
       </div>
 
-      <button type="button"
+      <button type="button" className="primary-button" onClick={onNext}>
+        안전 퀴즈로 이동
+      </button>
+    </section>
+  );
+}

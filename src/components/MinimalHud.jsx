@@ -79,4 +79,10 @@ export function MinimalHud({
           </div>
         </div>
         <div className="dial-meta">
-          <span>BOOST {Math.round(boostCharge * 10
+          <span>BOOST {Math.round(boostCharge * 100)}%</span>
+          <span>{brakeHold ? "BRAKE HOLD" : "STABILITY ON"}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -719,4 +719,125 @@ export function useDriveGame(settings) {
           }
         });
 
-        
+        entities.forEach((entity) => {
+          if (entity.type !== "pedestrian" || entity.hit) return;
+          if (entity.z > 1.4 && entity.z < 5.5 && Math.abs(playerCarX - entity.x) < 1.1) {
+            entity.hit = true;
+            accidents += 1;
+            collisions += 1;
+            nextScoreState = {
+              ...nextScoreState,
+              accidents: nextScoreState.accidents + 1,
+              safetyScore: nextScoreState.safetyScore - 18
+            };
+            explosions.push({ id: `explosion-${entity.id}`, x: entity.x, z: entity.z, age: 0 });
+            activeEventLabel = "TRAFFIC ACCIDENT";
+          }
+        });
+
+        entities.forEach((entity) => {
+          if (entity.type !== "cat" || entity.hit) return;
+          if (entity.z > 1.2 && entity.z < 5.4 && Math.abs(playerCarX - entity.x) < 1.05) {
+            entity.hit = true;
+            accidents += 1;
+            collisions += 1;
+            nextScoreState = {
+              ...nextScoreState,
+              accidents: nextScoreState.accidents + 1,
+              safetyScore: nextScoreState.safetyScore - 20
+            };
+            explosions.push({ id: `explosion-${entity.id}`, x: entity.x, z: entity.z, age: 0 });
+            activeEventLabel = "CAT FAMILY CROSSING";
+          }
+        });
+
+        const activePedestrians = entities.filter(
+          (entity) => entity.type === "pedestrian" && !entity.hit && entity.z > -18 && entity.z < 8
+        );
+        const activeCats = entities.filter(
+          (entity) => entity.type === "cat" && !entity.hit && entity.z > -20 && entity.z < 10
+        );
+        if (activePedestrians.length > 0 && !braking) {
+          activeEventLabel = "횡단보도 보행자 통과 중";
+        } else if (activePedestrians.length > 0 && braking) {
+          activeEventLabel = "보행자 통과 대기";
+        } else if (activeCats.length > 0 && braking) {
+          activeEventLabel = "고양이 가족 통과 대기";
+        } else if (activeCats.length > 0) {
+          activeEventLabel = "고양이 가족 횡단 중";
+        } else if (
+          entities.some((entity) => entity.type === "crosswalk" && entity.walkColor === "red" && entity.z > -20 && entity.z < 10)
+        ) {
+          activeEventLabel = "보행자 통과 완료, 다시 출발";
+        }
+
+        const totalScore = syncScore(nextScoreState);
+        const nextDrive = {
+          ...currentDrive,
+          speed: nextSpeed,
+          displaySpeed: Math.round(nextSpeed),
+          steering: lerp(currentDrive.steering, steering, 0.1),
+          laneOffset,
+          viewYaw: lerp(currentDrive.viewYaw, input.headYaw, 0.08),
+          viewPitch: lerp(currentDrive.viewPitch, input.headPitch, 0.08),
+          boostActive,
+          boostTime: boostActive ? currentDrive.boostTime + dt : 0,
+          shake: lerp(currentDrive.shake, collisions > currentDrive.collisions ? 1 : 0, 0.16),
+          distance,
+          entities,
+          explosions,
+          collisions,
+          accidents,
+          violations: nextScoreState.violations,
+          flash,
+          centerLineWarning,
+          brakeHold: braking && nextSpeed === 0,
+          activeEventLabel: activeEventLabel || `SCORE ${totalScore}`,
+          roadCurve,
+          scenicPulse
+        };
+
+        driveRef.current = nextDrive;
+        setCurrentSignal(activeSignal && !activeSignal.resolved ? activeSignal : null);
+        return nextDrive;
+      });
+
+      const remaining = Math.max(0, SESSION_SECONDS - elapsed);
+      if (!stoplightPauseRef.current.active) {
+        setTimeLeft(Math.max(0, Math.ceil(remaining)));
+      }
+      if (remaining <= 0) {
+        finishRun(driveRef.current, scoreStateRef.current);
+        return;
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [catWarning, phase]);
+
+  const api = useMemo(
+    () => ({
+      phase,
+      drive,
+      score,
+      catWarning,
+      accidentWarning,
+      summary,
+      quiz,
+      currentSignal,
+      timeLeft,
+      startRun,
+      openQuiz,
+      selectQuizChoice,
+      confirmQuizChoice,
+      resetExperience,
+      setVisionInput
+    }),
+    [accidentWarning, catWarning, currentSignal, drive, phase, quiz, score, summary, timeLeft]
+  );
+
+  return api;
+}
